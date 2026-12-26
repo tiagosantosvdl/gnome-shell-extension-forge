@@ -1,10 +1,25 @@
-UUID = "forge@jmmaranan.com"
+# Identity of the build. The source holds the public one.
+UUID_NAMESPACE = tiagosantosvdl.github.io
+PACKAGE = gnome-shell-extension-forge-tiagosantosvdl
+PROJECT_URL = https://github.com/tiagosantosvdl/gnome-shell-extension-forge
+RELEASE_URL = $(PROJECT_URL)/releases/tag/
+PACKAGE_FLAGS = --zip
+UUID = forge@$(UUID_NAMESPACE)
+
+# Write the identity of the build into the built files.
+define SET_IDENTITY
+find $(1) -type f \( -name '*.js' -o -name '*.json' -o -name '*.ui' -o -name '*.xml' \) -exec sed -i \
+	-e 's|@tiagosantosvdl\.github\.io|@$(UUID_NAMESPACE)|g' \
+	-e 's|https://github\.com/tiagosantosvdl/gnome-shell-extension-forge|$(PROJECT_URL)|g' {} +
+glib-compile-schemas --strict $(1)/schemas
+endef
+
 INSTALL_PATH = $(HOME)/.local/share/gnome-shell/extensions/$(UUID)
 MSGSRC = $(wildcard po/*.po)
 
-.PHONY: all clean install schemas uninstall enable disable log debug patchcss
+.PHONY: all clean install schemas uninstall enable disable log debug patchcss release dist build test
 
-all: build install enable restart
+all: build
 
 dev: build debug install
 
@@ -19,14 +34,7 @@ schemas/gschemas.compiled: schemas/*.gschema.xml
 patchcss:
 	# TODO: add the script to update css tag when delivering theme.js
 
-metadata:
-	echo "export const developers = Object.entries([" > lib/prefs/metadata.js
-	git shortlog -sne >> lib/prefs/metadata.js || echo "" >> lib/prefs/metadata.js
-	awk '!/dependabot|noreply/' lib/prefs/metadata.js > lib/prefs/metadata.js.tmp && mv lib/prefs/metadata.js.tmp lib/prefs/metadata.js
-	sed -i 's/^[[:space:]]*[0-9]*[[:space:]]*\(.*\) <\(.*\)>/  {name:"\1", email:"\2"},/g' lib/prefs/metadata.js
-	echo "].reduce((acc, x) => ({ ...acc, [x.email]: acc[x.email] ?? x.name }), {})).map(([email, name]) => name + ' <' + email + '>')" >> lib/prefs/metadata.js
-
-build: clean metadata.json schemas compilemsgs metadata
+build: clean metadata.json schemas compilemsgs
 	rm -rf temp
 	mkdir -p temp
 	cp metadata.json temp
@@ -36,7 +44,7 @@ build: clean metadata.json schemas compilemsgs metadata
 	cp -r lib temp
 	cp *.js temp
 	cp *.css temp
-	cp LICENSE temp
+	cp LICENSE NOTICE temp
 	mkdir -p temp/locale
 	for msg in $(MSGSRC:.po=.mo); do \
 		msgf=temp/locale/`basename $$msg .mo`; \
@@ -44,6 +52,7 @@ build: clean metadata.json schemas compilemsgs metadata
 		mkdir -p $$msgf/LC_MESSAGES; \
 		cp $$msg $$msgf/LC_MESSAGES/forge.mo; \
 	done;
+	$(call SET_IDENTITY,temp)
 
 ./po/%.mo: ./po/%.po
 	msgfmt -c $< -o $@
@@ -54,7 +63,7 @@ debug:
 
 potfile: ./po/forge.pot
 
-./po/forge.pot: metadata ./prefs.js ./extension.js ./lib/**/*.js
+./po/forge.pot: ./prefs.js ./extension.js ./lib/**/*.js
 	mkdir -p po
 	xgettext --from-code=UTF-8 --output=po/forge.pot --package-name "Forge" ./prefs.js ./extension.js ./lib/**/*.js
 
@@ -64,8 +73,6 @@ compilemsgs: potfile $(MSGSRC:.po=.mo)
 	done;
 
 clean:
-	rm -f lib/prefs/metadata.js
-	rm "$(UUID).zip" || echo "Nothing to delete"
 	rm -rf temp schemas/gschemas.compiled
 
 enable:
@@ -81,13 +88,20 @@ install:
 uninstall:
 	rm -rf $(INSTALL_PATH)
 
+# Deletes your Forge window rules and stylesheet. Disable Forge first: it writes there when it stops
 purge:
-	rm -rf .config/forge
+	rm -rf "$(or $(XDG_CONFIG_HOME),$(HOME)/.config)/forge"
 
-# When releasing
-dist: build
-	cd temp && \
-	zip -qr "../${UUID}.zip" .
+# Debian package and checksums in dist/, without installing.
+dist: release
+
+release: build
+	python3 scripts/package-release.py --build-dir temp --uuid $(UUID) --package $(PACKAGE) \
+		--url $(PROJECT_URL) --release-url $(RELEASE_URL) $(PACKAGE_FLAGS)
+
+# At most 1 GB per process and 5 minutes; tests/js_test.py has its own, shorter limit.
+test:
+	prlimit --data=1073741824 timeout --kill-after=10 300 python3 -B -m unittest discover -s tests -p '*test.py'
 
 restart:
 	if bash -c 'xprop -root &> /dev/null'; then \
@@ -126,17 +140,21 @@ test-open: CMD=gnome-text-editor
 test-open:
 	GDK_BACKEND=wayland WAYLAND_DISPLAY=wayland-forge $(ENVVARS) $(CMD) $(ARGS)&
 
-# When developing locally
-test: disable uninstall clean build debug install enable test-nested
+# When developing locally: installs for your user and opens a nested session
+test-session: disable uninstall clean build debug install enable test-nested
 
 # X-Window testing need gnome-shell restart
-test-x: disable uninstall purge build debug install enable restart log
+test-x: disable uninstall build debug install enable restart log
 
 format:
 	npm run format
 
 lint:
-	npm test
+	npm run lint
 
 check:
 	npx prettier --check "./**/*.{js,jsx,ts,tsx,json}"
+
+# Settings of a checkout that builds with another identity. Last, so that they win and
+# the default target stays the same.
+-include .gitlab/internal.mk

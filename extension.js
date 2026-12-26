@@ -18,7 +18,7 @@
 
 // Gnome imports
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
-import { Extension, gettext as _ } from "resource:///org/gnome/shell/extensions/extension.js";
+import { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
 
 // Shared state
 import { Logger } from "./lib/shared/logger.js";
@@ -29,6 +29,8 @@ import { Keybindings } from "./lib/extension/keybindings.js";
 import { WindowManager } from "./lib/extension/window.js";
 import { FeatureIndicator, FeatureMenuToggle } from "./lib/extension/indicator.js";
 import { ExtensionThemeManager } from "./lib/extension/extension-theme-manager.js";
+import { WindowCorners } from "./lib/extension/window-corners.js";
+import { TilingAssistant } from "./lib/extension/tiling-assistant.js";
 
 export default class ForgeExtension extends Extension {
   enable() {
@@ -42,12 +44,22 @@ export default class ForgeExtension extends Extension {
     this.extWm = new WindowManager(this);
     this.keybindings = new Keybindings(this);
 
+    // Another extension's: what goes wrong there must not stop Forge
+    try {
+      this.tilingAssistant = new TilingAssistant(this);
+      this.tilingAssistant.enable();
+    } catch (error) {
+      Logger.error(`Unable to coordinate with Tiling Assistant: ${error.message}`);
+    }
+
     this._onSessionModeChanged(Main.sessionMode);
     this._sessionId = Main.sessionMode.connect("updated", this._onSessionModeChanged.bind(this));
 
-    this.theme.patchCss();
-    this.theme.reloadStylesheet();
+    // (the theme manager has read the stylesheet: again only if it was replaced)
+    this.theme.reloadStylesheet(this.theme.patchCss());
     this.extWm.enable();
+    this.windowCorners = new WindowCorners(this);
+    this.windowCorners.enable();
     Logger.info(`enable: finalized vars`);
   }
 
@@ -61,11 +73,22 @@ export default class ForgeExtension extends Extension {
     }
 
     this._removeIndicator();
+    this.windowCorners?.disable();
+    this.windowCorners = null;
     this.extWm?.disable();
     this.keybindings?.disable();
+    try {
+      this.tilingAssistant?.disable();
+    } catch (error) {
+      Logger.error(`Unable to give Tiling Assistant back its settings: ${error.message}`);
+    }
+    this.tilingAssistant = null;
     this.keybindings = null;
     this.extWm = null;
-    this.themeWm = null;
+    // mayconrcmello, upstream PR #521: release the manager assigned by enable().
+    // https://github.com/forge-ext/forge/pull/521
+    this.theme?.disable();
+    this.theme = null;
     this.configMgr = null;
     this.settings = null;
     this.kbdSettings = null;
@@ -90,7 +113,8 @@ export default class ForgeExtension extends Extension {
   }
 
   _addIndicator() {
-    this.indicator ??= new FeatureIndicator(this);
+    if (this.indicator) return; // the session mode can change without a lock in between
+    this.indicator = new FeatureIndicator(this);
     this.indicator.quickSettingsItems.push(new FeatureMenuToggle(this));
     Main.panel.statusArea.quickSettings.addExternalIndicator(this.indicator);
   }

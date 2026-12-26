@@ -1,0 +1,17 @@
+Forge, modified version
+
+This is a modified version of Forge,
+https://github.com/forge-ext/forge,
+by Jose Maranan, Benny Powers, contributors and translators.
+
+Modified by Tiago Santos since 2026-10-09, starting from upstream commit
+1bf4b21 of 2026-10-01.
+
+Licensed under the GNU General Public License, version 3 or (at your option) any
+later version; see LICENSE.
+
+Parts by others:
+- lib/css, from https://github.com/reworkcss/css: MIT; see lib/css/LICENSE
+- lib/prefs/widgets.js, by Aylur: GNU General Public License, version 3
+- utilities-tweak-tool-symbolic.svg, from the Pop Symbolic Icon Theme:
+  CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/

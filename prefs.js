@@ -43,10 +43,18 @@ export default class ForgeExtensionPreferences extends ExtensionPreferences {
     this.window = window;
     window._settings = this.settings;
     window._kbdSettings = this.kbdSettings;
+    const appearance = new AppearancePage(this);
+    const floating = new FloatingPage(this);
     window.add(new SettingsPage(this));
-    window.add(new AppearancePage(this));
+    window.add(appearance);
     window.add(new KeyboardPage(this));
-    window.add(new FloatingPage(this));
+    window.add(floating);
+    // GNOME ends the preferences' process soon after the window closes
+    window.connect("close-request", () => {
+      appearance.saveNow();
+      floating.saveNow();
+      return false;
+    });
     window.search_enabled = true;
     window.can_navigate_back = true;
   }

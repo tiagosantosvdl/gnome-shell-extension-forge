@@ -1,0 +1,9 @@
+/*
+ * Loaded after the user's stylesheet while "tabs-use-system-accent" is on (GNOME Shell 47+).
+ * The StWidget type selector outranks the plain class selectors of the user's stylesheet, so
+ * this rule wins whatever the load order. The outline around a selected tab takes the focus
+ * border's colour, so it follows.
+ */
+StWidget.window-tabbed-border {
+  border-color: -st-accent-color;
+}

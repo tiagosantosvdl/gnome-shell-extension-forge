@@ -1,6 +1,7 @@
 # CSS module in Forge
 
-API to work with CSS code and files and update the extension's stylesheet.css
+Parse CSS into a syntax tree and stringify it when updating the extension's `stylesheet.css`.
+The example below is relative to a module in `lib/css/`.
 
 ## CSS Parser from ReworkCSS
 Credits: https://github.com/reworkcss/css
@@ -9,22 +10,11 @@ Modified to work in GNOME-Shell by Forge
 ### Usage
 
 ```js
-import {
-  parse,
-  stringify,
-  write,
-  load,
-} from './css/index.js';
+import { parse, stringify } from "./index.js";
 
-// Raw APIs from ReworkCSS
-let obj = parse('body { font-size: 12px; }');
-let code = stringify(obj);
-
-// Convenience
-write(code, "/path/to/stylesheet.css");
-let ast = load("/path/to/stylesheet.css");
-
-// ... Do something with AST ...
+const ast = parse("body { font-size: 12px; }");
+const css = stringify(ast);
+console.log(css);
 
 ```
 

@@ -1,0 +1,32 @@
+/*
+ * Tabs and stack rows. Each also carries the Shell theme's "button" class, so the theme colours
+ * them (normal and hover); these rules give them their shape. Loaded after the user's
+ * stylesheet. A stack's rows are drawn by St with these rules. A tabbed group's tabs draw
+ * nothing themselves: their bar draws their sloped shapes in the theme's colours and with the
+ * border given here, read from hidden widgets styled as a tab (lib/extension/tab-bar.js). Forge
+ * sets from code what depends on the layout or the preferences: the opacity of the tabs that are
+ * not selected, their grey icons, the stack rows' insets and the tabs' padding.
+ */
+/* No padding: the icon and title buttons fill the tab, so that all of it takes a click */
+.forge-tab {
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  spacing: 0;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  border-radius: 8px;
+  font-weight: normal;
+}
+
+/* A stack's rows are apart: the selected one casts its own shadow, which stops above the border */
+.forge-tab.forge-stack-row.forge-tab-selected {
+  box-shadow: 0 0 7px rgba(0, 0, 0, 0.55);
+}
+
+.forge-tab-icon {
+  padding: 0 4px 0 10px;
+}
+
+.forge-tab-label {
+  padding: 0 6px 0 0;
+}
